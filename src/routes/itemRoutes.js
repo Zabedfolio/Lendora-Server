@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body, param } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import * as itemController from '../controllers/itemController.js';
 import { verifyToken } from '../middleware/auth.js';
 import { uploadItemImages } from '../middleware/upload.js';
@@ -8,8 +8,15 @@ import { validate } from '../middleware/validate.js';
 const router = Router();
 
 router.get('/', itemController.listItems);
+router.get(
+  '/price-suggestion',
+  [query('categoryId').isInt({ min: 1 }), query('location').optional().isString()],
+  validate,
+  itemController.getPriceSuggestion
+);
 router.get('/my', verifyToken, itemController.getMyItems);
 router.get('/:id', [param('id').isInt()], validate, itemController.getItemById);
+router.get('/:id/similar', [param('id').isInt()], validate, itemController.getSimilarItems);
 router.get('/:id/availability', [param('id').isInt()], validate, itemController.getAvailability);
 router.get('/:id/reviews', [param('id').isInt()], validate, itemController.getItemReviews);
 

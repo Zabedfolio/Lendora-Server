@@ -10,6 +10,7 @@ import {
   timestamp,
   pgEnum,
   index,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 // ---------------------------------------------------------------------------
@@ -237,3 +238,21 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   used: boolean('used').default(false).notNull(),
 });
+
+// ---------------------------------------------------------------------------
+// Saved Items (Wishlist) Table
+// ---------------------------------------------------------------------------
+export const savedItems = pgTable(
+  'saved_items',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    itemId: integer('item_id')
+      .references(() => items.id, { onDelete: 'cascade' })
+      .notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex('idx_saved_user_item').on(table.userId, table.itemId)]
+);

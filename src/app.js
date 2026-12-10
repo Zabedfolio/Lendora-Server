@@ -19,6 +19,7 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import listerRoutes from './routes/listerRoutes.js';
 import disputeRoutes from './routes/disputeRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import savedRoutes from './routes/savedRoutes.js';
 
 const app = express();
 
@@ -91,6 +92,7 @@ app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/lister', listerRoutes);
 app.use('/api/v1/disputes', disputeRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/saved', savedRoutes);
 
 // 404 & Central Error Handler
 app.use(notFoundHandler);
