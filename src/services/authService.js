@@ -4,7 +4,13 @@ import { db } from '../db/index.js';
 import { users, refreshTokens, passwordResetTokens } from '../db/schema.js';
 import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
-import { generateOpaqueToken, hashToken, signAccessToken } from '../utils/tokens.js';
+import {
+  generateOpaqueToken,
+  hashToken,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from '../utils/tokens.js';
 
 function sanitizeUser(user) {
   const { passwordHash, ...safe } = user;
@@ -13,7 +19,7 @@ function sanitizeUser(user) {
 
 async function issueSessionTokens(user) {
   const accessToken = signAccessToken(user);
-  const rawRefresh = generateOpaqueToken();
+  const rawRefresh = signRefreshToken(user);
   const expiresAt = new Date(Date.now() + env.jwtRefreshExpiresDays * 24 * 60 * 60 * 1000);
 
   await db.insert(refreshTokens).values({
@@ -78,6 +84,12 @@ export async function loginUser({ email, password }) {
 export async function rotateRefreshToken(rawRefresh) {
   if (!rawRefresh) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Refresh token missing');
+  }
+
+  try {
+    verifyRefreshToken(rawRefresh);
+  } catch {
+    throw new ApiError(401, 'INVALID_REFRESH_TOKEN', 'Refresh token signature is invalid or expired');
   }
 
   const tokenHash = hashToken(rawRefresh);
