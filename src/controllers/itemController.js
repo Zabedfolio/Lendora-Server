@@ -20,6 +20,18 @@ export const getItemById = asyncHandler(async (req, res) => {
   res.json({ success: true, data: item });
 });
 
+export const getSimilarItems = asyncHandler(async (req, res) => {
+  const similar = await itemService.getSimilarItems(Number(req.params.id));
+  res.json({ success: true, data: similar });
+});
+
+export const getPriceSuggestion = asyncHandler(async (req, res) => {
+  const categoryId = Number(req.query.categoryId);
+  const location = typeof req.query.location === 'string' ? req.query.location : undefined;
+  const suggestion = await itemService.getPriceSuggestion(categoryId, location);
+  res.json({ success: true, data: suggestion });
+});
+
 export const createItem = asyncHandler(async (req, res) => {
   const result = await itemService.createItem(req.user, req.body);
   res.status(201).json({ success: true, data: result });

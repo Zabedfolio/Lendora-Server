@@ -435,3 +435,97 @@ export async function removeAvailabilityBlock(itemId, blockId, user) {
   if (!deleted) throw new ApiError(404, 'NOT_FOUND', 'Availability block not found');
   return deleted;
 }
+
+export async function getPriceSuggestion(categoryId, location) {
+  const baseCondition = and(eq(items.status, 'active'), eq(items.categoryId, categoryId));
+
+  let whereCondition = baseCondition;
+  if (location?.trim()) {
+    const locationCondition = and(baseCondition, ilike(items.location, `%${location.trim()}%`));
+    const [{ value: localCount }] = await db
+      .select({ value: count() })
+      .from(items)
+      .where(locationCondition);
+
+    if (Number(localCount) >= 2) {
+      whereCondition = locationCondition;
+    }
+  }
+
+  const [stats] = await db
+    .select({
+      minPrice: sql`MIN(${items.pricePerDay})`,
+      maxPrice: sql`MAX(${items.pricePerDay})`,
+      suggestedPrice: sql`PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ${items.pricePerDay})`,
+      sampleSize: sql`COUNT(*)::int`,
+    })
+    .from(items)
+    .where(whereCondition);
+
+  const sampleSize = Number(stats?.sampleSize || 0);
+  if (sampleSize === 0) {
+    return {
+      minPrice: null,
+      maxPrice: null,
+      suggestedPrice: null,
+      sampleSize: 0,
+    };
+  }
+
+  return {
+    minPrice: Number(Number(stats.minPrice).toFixed(2)),
+    maxPrice: Number(Number(stats.maxPrice).toFixed(2)),
+    suggestedPrice: Number(Number(stats.suggestedPrice).toFixed(2)),
+    sampleSize,
+  };
+}
+
+export async function getSimilarItems(itemId) {
+  const [target] = await db
+    .select({ id: items.id, categoryId: items.categoryId })
+    .from(items)
+    .where(eq(items.id, itemId))
+    .limit(1);
+
+  if (!target) {
+    throw new ApiError(404, 'NOT_FOUND', 'Item not found');
+  }
+
+  const avgRatingExpr = sql`COALESCE(ROUND(AVG(${reviews.rating})::numeric, 2), 0)`;
+  const reviewCountExpr = sql`COUNT(DISTINCT ${reviews.id})::int`;
+
+  const rows = await db
+    .select({
+      id: items.id,
+      ownerId: items.ownerId,
+      categoryId: items.categoryId,
+      categoryName: categories.name,
+      categorySlug: categories.slug,
+      title: items.title,
+      description: items.description,
+      pricePerDay: items.pricePerDay,
+      location: items.location,
+      status: items.status,
+      createdAt: items.createdAt,
+      ownerName: users.name,
+      avgRating: avgRatingExpr,
+      reviewCount: reviewCountExpr,
+      primaryImage: sql`(SELECT image_url FROM item_images WHERE item_id = ${items.id} ORDER BY is_primary DESC, id ASC LIMIT 1)`,
+    })
+    .from(items)
+    .innerJoin(categories, eq(items.categoryId, categories.id))
+    .innerJoin(users, eq(items.ownerId, users.id))
+    .leftJoin(reviews, eq(items.id, reviews.itemId))
+    .where(
+      and(
+        eq(items.categoryId, target.categoryId),
+        ne(items.id, target.id),
+        eq(items.status, 'active')
+      )
+    )
+    .groupBy(items.id, categories.id, users.id)
+    .orderBy(desc(avgRatingExpr), desc(items.createdAt))
+    .limit(4);
+
+  return rows.map((r) => ({ ...r, avgRating: Number(r.avgRating) }));
+}
