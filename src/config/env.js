@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import path from 'node:path';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -24,3 +25,8 @@ export const env = {
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB) || 5,
 };
+
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+export const uploadsPath = isServerless
+  ? path.join('/tmp', env.uploadDir)
+  : path.resolve(process.cwd(), env.uploadDir);
