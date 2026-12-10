@@ -6,7 +6,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env.js';
+import { env, uploadsPath } from './config/env.js';
 import { pool } from './db/index.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/authRoutes.js';
@@ -23,10 +23,13 @@ import savedRoutes from './routes/savedRoutes.js';
 
 const app = express();
 
-// Ensure uploads directory exists
-const uploadsPath = path.resolve(process.cwd(), env.uploadDir);
-if (!fs.existsSync(uploadsPath)) {
-  fs.mkdirSync(uploadsPath, { recursive: true });
+// Ensure uploads directory exists (use /tmp on serverless platforms like Vercel)
+try {
+  if (!fs.existsSync(uploadsPath)) {
+    fs.mkdirSync(uploadsPath, { recursive: true });
+  }
+} catch {
+  // Ignore if filesystem is read-only
 }
 
 // Security & core middleware
