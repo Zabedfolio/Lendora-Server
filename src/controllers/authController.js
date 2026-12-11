@@ -69,3 +69,14 @@ export const changePassword = asyncHandler(async (req, res) => {
   });
   res.json({ success: true, data: { message: 'Password updated successfully' } });
 });
+
+export const betterAuthExchange = asyncHandler(async (req, res) => {
+  const { token } = req.body;
+  const { user, accessToken, rawRefresh } = await authService.exchangeBetterAuthToken(token);
+
+  res.cookie('refreshToken', rawRefresh, getRefreshCookieOptions());
+  res.json({
+    success: true,
+    data: { user, accessToken },
+  });
+});

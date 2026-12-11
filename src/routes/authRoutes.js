@@ -37,6 +37,12 @@ router.post(
 );
 
 router.post('/refresh-token', authController.refreshToken);
+router.post(
+  '/better-auth-exchange',
+  [body('token').notEmpty().withMessage('Better Auth JWT is required')],
+  validate,
+  authController.betterAuthExchange
+);
 router.post('/logout', verifyToken, authController.logout);
 router.get('/me', verifyToken, authController.getMe);
 

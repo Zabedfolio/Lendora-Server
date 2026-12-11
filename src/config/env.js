@@ -16,6 +16,7 @@ export const env = {
   port: Number(process.env.PORT) || 5000,
   databaseUrl: process.env.DATABASE_URL,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:3000',
+  betterAuthUrl: process.env.BETTER_AUTH_URL || process.env.CLIENT_ORIGIN || 'http://localhost:3000',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || crypto.randomBytes(64).toString('hex'),
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || crypto.randomBytes(64).toString('hex'),
   jwtAccessExpires: process.env.JWT_ACCESS_EXPIRES || '15m',

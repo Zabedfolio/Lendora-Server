@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { and, eq, gt } from 'drizzle-orm';
 import { db } from '../db/index.js';
@@ -196,4 +197,72 @@ export async function changeUserPassword(userId, { currentPassword, newPassword 
 
   const passwordHash = await bcrypt.hash(newPassword, env.bcryptRounds);
   await db.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, userId));
+}
+
+async function verifyBetterAuthJwt(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3) {
+    throw new ApiError(401, 'INVALID_TOKEN', 'Malformed Better Auth JWT');
+  }
+
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+  const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+
+  if (payload.exp && Date.now() >= payload.exp * 1000) {
+    throw new ApiError(401, 'TOKEN_EXPIRED', 'Better Auth JWT has expired');
+  }
+
+  const jwksRes = await fetch(`${env.betterAuthUrl}/api/auth/jwks`);
+  if (!jwksRes.ok) {
+    throw new ApiError(502, 'AUTH_BRIDGE_ERROR', 'Unable to fetch Better Auth JWKS');
+  }
+  const { keys } = await jwksRes.json();
+  const jwk = keys?.find((k) => !header.kid || k.kid === header.kid) || keys?.[0];
+  if (!jwk) {
+    throw new ApiError(401, 'INVALID_TOKEN', 'No matching JWK found');
+  }
+
+  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const signingInput = Buffer.from(`${headerB64}.${payloadB64}`);
+  const signature = Buffer.from(sigB64, 'base64url');
+  const alg = header.alg === 'EdDSA' ? null : 'sha256';
+
+  const valid = crypto.verify(alg, signingInput, publicKey, signature);
+  if (!valid) {
+    throw new ApiError(401, 'INVALID_TOKEN', 'Invalid Better Auth JWT signature');
+  }
+
+  return payload;
+}
+
+export async function exchangeBetterAuthToken(betterAuthJwt) {
+  const payload = await verifyBetterAuthJwt(betterAuthJwt);
+  const email = payload.email?.toLowerCase()?.trim();
+  if (!email) {
+    throw new ApiError(400, 'INVALID_TOKEN', 'Better Auth token missing email claim');
+  }
+
+  let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+  if (!user) {
+    const randomHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), env.bcryptRounds);
+    const [created] = await db
+      .insert(users)
+      .values({
+        name: (payload.name || email.split('@')[0]).trim(),
+        email,
+        passwordHash: randomHash,
+        role: 'renter',
+      })
+      .returning();
+    user = created;
+  }
+
+  if (!user.isActive) {
+    throw new ApiError(403, 'ACCOUNT_DEACTIVATED', 'Your account has been deactivated');
+  }
+
+  const { accessToken, rawRefresh } = await issueSessionTokens(user);
+  return { user: sanitizeUser(user), accessToken, rawRefresh };
 }
