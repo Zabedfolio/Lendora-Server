@@ -11,14 +11,18 @@ for (const key of requiredVars) {
   }
 }
 
+function deriveSecret(purpose) {
+  return crypto.createHmac('sha256', process.env.DATABASE_URL).update(purpose).digest('hex');
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
   databaseUrl: process.env.DATABASE_URL,
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:3000',
   betterAuthUrl: process.env.BETTER_AUTH_URL || process.env.CLIENT_ORIGIN || 'http://localhost:3000',
-  jwtAccessSecret: process.env.JWT_ACCESS_SECRET || crypto.randomBytes(64).toString('hex'),
-  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || crypto.randomBytes(64).toString('hex'),
+  jwtAccessSecret: process.env.JWT_ACCESS_SECRET || deriveSecret('lendora-jwt-access-v1'),
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || deriveSecret('lendora-jwt-refresh-v1'),
   jwtAccessExpires: process.env.JWT_ACCESS_EXPIRES || '15m',
   jwtRefreshExpiresDays: Number(process.env.JWT_REFRESH_EXPIRES_DAYS) || 7,
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS) || 12,
